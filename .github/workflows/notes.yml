@@ -1,0 +1,76 @@
+name: Publish notes
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: notes-production
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Initialize public notes on first run
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions[bot]@users.noreply.github.com
+          if [ ! -d docs ]; then
+            mkdir -p docs/linear-algebra
+            echo '{"label":"线性代数","position":2}' > docs/linear-algebra/_category_.json
+            cat > docs/index.md <<'END'
+          ---
+          title: 学习笔记
+          slug: /
+          sidebar_position: 1
+          ---
+
+          ## 线性代数
+
+          [正定矩阵与主元](./linear-algebra/positive.md)
+
+          为什么检查左上角的几个行列式，就能判断二次型在所有非零方向上是否为正？
+          END
+            cat > docs/linear-algebra/positive.md <<'END'
+          ---
+          title: 正定矩阵与主元
+          ---
+
+          对实对称矩阵，正定等价于不换行消元能够完成且所有主元为正。
+
+          ## 从行列式到主元
+
+          记左上角 $k$ 阶子矩阵的行列式为 $\Delta_k$，并约定 $\Delta_0=1$。消元时，将某行的倍数加到另一行不改变行列式。因此，前 $k-1$ 步完成后有
+
+          $$
+          \Delta_k=d_1\cdots d_k,\qquad d_k=\frac{\Delta_k}{\Delta_{k-1}}.
+          $$
+
+          若所有顺序主子式都为正，从第一个主元开始，每一步的分母都非零，得到的主元也为正。
+
+          ## 主元和特征值相等吗？
+
+          取 $A=\begin{pmatrix}2&1\\1&2\end{pmatrix}$。它的两个主元是 $2$ 和 $3/2$，特征值却是 $1$ 和 $3$。两组数的乘积都等于 $\det A=3$。
+
+          [阅读五种等价形式的完整证明](https://ai-carl.com/posts/positive-definite-five-equivalences)
+          END
+            git add docs
+            git commit -m 'Add linear algebra notes'
+            git push origin HEAD:main
+          fi
+      - run: npm run build
+      - name: Publish static site
+        run: |
+          test -s build/index.html
+          git rev-parse HEAD > build/revision.txt
+          git add -f build
+          tree=$(git write-tree)
+          commit=$(git commit-tree "$tree:build" -m "Build $GITHUB_SHA")
+          git push --force origin "$commit:refs/heads/site"
