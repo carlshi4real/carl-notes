@@ -1,0 +1,5 @@
+@import 'katex/dist/katex.min.css';
+:root{--ifm-color-primary:#6046ce;--ifm-line-height-base:1.85}
+html[data-theme=dark]{--ifm-background-color:#0c0e16;--ifm-navbar-background-color:#111421;--ifm-color-primary:#b4a7ff}
+.katex-display{overflow-x:auto;padding:.5rem 0}
+.markdown h2{font-size:1.5rem}
